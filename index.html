@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Lab 9.3 — Siklus Asam Sitrat ☕🌀</title>
+<style>
+:root{
+  --cream:#5b1a00; --cream2:#ffd791; --paper:#fffaf0;
+  --terracotta:#804e36; --terracotta-dark:#a85c3b;
+  --pastel-pink:#eabbd0; --pastel-green:#cfe1c8; --pastel-blue:#bcd4d6; --pastel-yellow:#f0debb;
+  --ink:#4a3b30; --ink-light:#7a6655; --line:#e3d3b8;
+  --orange-light:#f6c89f; --orange-dark:#e08e4f; --purple:#cdb8d8;
+  --green-ok:#0f3204; --red-no:#c25b4a;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0; font-family:'Segoe UI','Trebuchet MS',sans-serif;
+  background:
+    radial-gradient(circle at 20% 10%, #fffdf8 0%, var(--cream) 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 27px, #e9dcc2 28px);
+  color:var(--ink); min-height:100vh;
+}
+
+/* INTRO */
+#intro{
+  position:fixed; inset:0; z-index:9999;
+  background:linear-gradient(160deg,#000000,#e9d3ad 60%,#643000);
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  text-align:center; padding:100px; transition:opacity .10s, visibility .10s;
+}
+#intro.hide{opacity:0; visibility:hidden; pointer-events:none;}
+.cycle-wrap{position:relative; width:180px; height:180px; margin-bottom:10px;}
+.cycle-ring{position:absolute; inset:0; border-radius:50%; border:5px dashed var(--terracotta); animation:spinRing 4s linear infinite;}
+.cycle-core{
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:84px; height:84px; border-radius:50%;
+  background:radial-gradient(circle, #e08e4f, #a85c3b);
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; color:#ffffff; font-weight:800; text-align:center;
+  box-shadow:0 0 25px rgba(200,120,70,0.5); animation:pulseCore 1.6s ease-in-out infinite;
+}
+@keyframes spinRing{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+@keyframes pulseCore{ 0%,100%{transform:translate(-50%,-50%) scale(1);} 50%{transform:translate(-50%,-50%) scale(1.08);} }
+#intro h1{font-family:'Georgia',serif; color:var(--terracotta-dark); margin-bottom:4px;}
+#intro p{color:#6b4a2e; max-width:480px; font-size:14.5px;}
+#startBtn{
+  margin-top:14px; background:var(--terracotta); color:#fff; border:none;
+  padding:13px 30px; border-radius:30px; font-size:15px; font-weight:700;
+  cursor:pointer; box-shadow:0 4px 0 var(--terracotta-dark);
+}
+#startBtn:hover{transform:translateY(-2px);}
+
+/* MAIN */
+#main{display:none; max-width:920px; margin:0 auto; padding:24px 18px 80px;}
+#main.active{display:block; animation:fadeUp .7s ease;}
+@keyframes fadeUp{from{opacity:0; transform:translateY(16px);} to{opacity:1; transform:translateY(0);}}
+
+.lab-header{text-align:center; padding:10px 10px 20px; position:relative;}
+.tape{position:absolute; top:-10px; left:50%; transform:translateX(-50%) rotate(-3deg); width:110px; height:30px; background:rgba(243,201,192,.75);}
+.lab-header h1{font-family:'Georgia',serif; color:var(--terracotta-dark); font-size:25px; margin:16px 0 4px;}
+.lab-header p{color:var(--ink-light); font-size:13.5px; margin:2px 0;}
+
+.progress-bar{display:flex; gap:6px; margin:18px 0 6px; justify-content:center; flex-wrap:wrap;}
+.progress-step{
+  width:36px; height:36px; border-radius:50%; background:#e7dcc4; color:var(--ink-light);
+  display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;
+  border:2px solid var(--line); transition:all .3s;
+}
+.progress-step.done{background:var(--green-ok); color:#fff; border-color:var(--green-ok);}
+.progress-step.current{background:var(--terracotta); color:#fff; border-color:var(--terracotta-dark); transform:scale(1.15);}
+
+.score-display{text-align:center; font-size:13px; color:var(--ink-light); margin-bottom:10px;}
+.score-display b{color:var(--terracotta-dark);}
+
+.tab-nav{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:18px;}
+.tab-btn{
+  flex-shrink:0; background:var(--cream2); border:1.5px solid var(--line); border-radius:12px 12px 0 0;
+  padding:9px 14px; font-size:12.5px; font-weight:700; cursor:pointer; color:var(--ink-light);
+}
+.tab-btn.active{background:var(--paper); color:var(--terracotta-dark); border-bottom:3px solid var(--terracotta);}
+.tab-btn.locked{opacity:.5; cursor:not-allowed;}
+
+.panel{
+  background:var(--paper); border:1px solid var(--line); border-radius:0 16px 16px 16px;
+  padding:22px 24px; box-shadow:0 3px 10px rgba(150,120,80,0.08); display:none;
+}
+.panel.active{display:block; animation:fadeUp .5s ease;}
+.panel h2{font-family:'Georgia',serif; color:var(--terracotta-dark); font-size:19px; margin-top:0;}
+.instruction{
+  background:var(--pastel-yellow); border-left:4px solid var(--orange-dark); border-radius:10px;
+  padding:10px 16px; font-size:13.5px; margin-bottom:16px;
+}
+.instruction b{color:var(--terracotta-dark);}
+
+/* GAME 0: sorting */
+.sort-bins{display:flex; gap:14px; margin-top:14px; flex-wrap:wrap;}
+.bin{flex:1; min-width:200px; border:2.5px dashed var(--line); border-radius:14px; padding:14px; min-height:170px; background:var(--cream2);}
+.bin h4{margin:0 0 8px; text-align:center; font-size:13.5px;}
+.bin.invest-bin{border-color:var(--orange-dark);}
+.bin.payoff-bin{border-color:var(--red-no);}
+.bin.over{background:var(--pastel-yellow);}
+.pool{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; border-top:1px dashed var(--line); padding-top:14px;}
+.drag-chip{
+  background:#fff; border:1.5px solid var(--terracotta); border-radius:20px; padding:7px 14px;
+  font-size:12.3px; font-weight:600; cursor:grab; user-select:none; box-shadow:0 2px 5px rgba(0,0,0,0.06);
+}
+.drag-chip.placed{opacity:.35; cursor:default;}
+.drag-chip:active{cursor:grabbing;}
+
+/* GAME 1: match */
+.match-wrap{display:flex; gap:24px; margin-top:14px; flex-wrap:wrap;}
+.match-col{flex:1; min-width:240px; display:flex; flex-direction:column; gap:8px;}
+.match-item{background:var(--cream2); border:1.5px solid var(--line); border-radius:10px; padding:10px 14px; font-size:13px; cursor:pointer; transition:all .15s;}
+.match-item.selected{background:var(--pastel-yellow); border-color:var(--orange-dark);}
+.match-item.correct{background:var(--pastel-green); border-color:var(--green-ok);}
+.match-item.wrong{background:#f5c9c2; border-color:var(--red-no);}
+.match-item.matched{opacity:.5; cursor:default;}
+
+/* GAME 2: calculator */
+.calc-grid{display:flex; flex-direction:column; gap:12px; margin-top:14px;}
+.calc-row{display:flex; align-items:center; gap:10px; background:var(--cream2); border-radius:10px; padding:10px 14px; font-size:13.5px; flex-wrap:wrap;}
+.calc-row input{width:60px; padding:6px 8px; border:1.5px solid var(--terracotta); border-radius:8px; font-size:14px; text-align:center;}
+.calc-feedback{font-size:13px; font-weight:700; margin-left:auto;}
+
+/* GAME 3: sequence */
+.seq-pool{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+.seq-chip{background:#fff; border:1.5px solid var(--purple); border-radius:10px; padding:8px 12px; font-size:12px; cursor:grab; box-shadow:0 2px 5px rgba(0,0,0,.06);}
+.seq-slots{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; border-top:1px dashed var(--line); padding-top:14px;}
+.seq-slot{
+  width:108px; min-height:58px; border:2px dashed var(--line); border-radius:10px;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  font-size:10.5px; color:var(--ink-light); text-align:center; padding:4px;
+}
+.seq-slot.filled{border-style:solid; border-color:var(--purple); background:#f3ecf7; color:var(--ink); font-weight:600;}
+.seq-slot .slot-num{font-size:9.5px; color:var(--terracotta-dark); font-weight:700;}
+
+/* GAME 4: quiz */
+.quiz-q{background:var(--pastel-blue); border-radius:14px; padding:16px 18px; margin-bottom:14px;}
+.quiz-opts{display:flex; flex-direction:column; gap:8px; margin-top:10px;}
+.quiz-opt{background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:9px 14px; font-size:13.2px; cursor:pointer; text-align:left;}
+.quiz-opt.correct{background:var(--pastel-green); border-color:var(--green-ok); font-weight:700;}
+.quiz-opt.wrong{background:#f5c9c2; border-color:var(--red-no);}
+.quiz-opt.disabled{cursor:default; opacity:.7;}
+
+.nav-buttons{display:flex; justify-content:space-between; margin-top:22px;}
+.btn{background:var(--terracotta); color:#fff; border:none; border-radius:24px; padding:10px 22px; font-size:13.3px; font-weight:700; cursor:pointer; box-shadow:0 3px 0 var(--terracotta-dark);}
+.btn:hover{transform:translateY(-1px);}
+.btn:disabled{opacity:.4; cursor:not-allowed; box-shadow:none;}
+.btn.secondary{background:var(--cream2); color:var(--ink); box-shadow:0 3px 0 var(--line);}
+.checkBtn{margin-top:14px;}
+
+.feedback-banner{margin-top:14px; padding:10px 16px; border-radius:10px; font-size:13.3px; font-weight:600; display:none;}
+.feedback-banner.show{display:block; animation:fadeUp .4s ease;}
+.feedback-banner.ok{background:var(--pastel-green); color:#2c4a23;}
+.feedback-banner.bad{background:#f5c9c2; color:#7a2e22;}
+
+.final-screen{text-align:center; padding:10px 0;}
+.final-screen .badge{font-size:64px; margin-bottom:8px;}
+#certificate{background:var(--paper); border:3px double var(--terracotta); border-radius:16px; padding:26px; margin:20px auto; max-width:480px;}
+#certificate h3{color:var(--terracotta-dark); font-family:'Georgia',serif; margin-bottom:4px;}
+
+#shimmer-overlay{position:fixed; inset:0; pointer-events:none; z-index:9998; opacity:0;}
+#shimmer-overlay.active{animation:shimmerFlash 1.4s ease;}
+@keyframes shimmerFlash{0%{opacity:0; background:radial-gradient(circle at 50% 50%, #fff8e0 0%, transparent 70%);} 30%{opacity:1;} 100%{opacity:0;}}
+.sparkle{position:fixed; font-size:20px; opacity:0; z-index:9998; pointer-events:none;}
+.sparkle.fly{animation:sparkleFly 1.3s ease-out forwards;}
+@keyframes sparkleFly{0%{opacity:0; transform:translateY(0) scale(.3) rotate(0deg);} 20%{opacity:1;} 100%{opacity:0; transform:translateY(-160px) scale(1.2) rotate(180deg);}}
+
+footer.lab-footer{text-align:center; color:#a89070; font-size:12px; margin-top:30px;}
+</style>
+</head>
+<body>
+
+<div id="shimmer-overlay"></div>
+
+<!-- INTRO -->
+<div id="intro">
+  <div class="cycle-wrap">
+    <div class="cycle-ring"></div>
+    <div class="cycle-core">CITRIC<br>ACID<br>CYCLE</div>
+  </div>
+  <h1>lab 9.3</h1>
+  <p>katakan miaww</p>
+  <button id="startBtn" onclick="startLab()">miaww</button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <div class="lab-header">
+    <div class="tape"></div>
+    <h1> Konsep 9.3</h1>
+    <p>Oksidasi Piruvat & Siklus Asam Sitrat .</p>
+    <p style="font-size:11px; font-style:italic;">📖 ref: Campbell Biology hal. 171–173</p>
+  </div>
+
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="score-display">Skor kamu: <b id="scoreVal">0</b> / <span id="scoreMax">0</span></div>
+
+  <div class="tab-nav" id="tabNav"></div>
+
+  <!-- PANEL 0: Sorting -->
+  <div class="panel" id="panel0">
+    <h2> Eksperimen 1: Sorting Lab — Oksidasi Piruvat vs Siklus Asam Sitrat</h2>
+    <div class="instruction">
+      <b>Misi:</b> Seret tiap kejadian ke wadah yang tepat: apakah terjadi di <b>Oksidasi Piruvat → Asetil CoA</b> (langkah jembatan) atau di dalam <b>Siklus Asam Sitrat</b> (8 langkah berputar)?
+    </div>
+    <div class="sort-bins">
+      <div class="bin invest-bin" id="binA" ondragover="allowDrop(event)" ondrop="dropChip(event,'oksidasi')">
+        <h4> Oksidasi Piruvat</h4>
+      </div>
+      <div class="bin payoff-bin" id="binB" ondragover="allowDrop(event)" ondrop="dropChip(event,'siklus')">
+        <h4>Siklus Asam Sitrat</h4>
+      </div>
+    </div>
+    <div class="pool" id="sortPool"></div>
+    <div class="feedback-banner" id="fb0"></div>
+    <div class="nav-buttons">
+      <span></span>
+      <button class="btn" id="nextBtn0" onclick="goToTab(1)" disabled>Lanjut ke Eksperimen 2 →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 1: Match -->
+  <div class="panel" id="panel1">
+    <h2>Eksperimen 2: Cocokkan Langkah Siklus & Hasilnya</h2>
+    <div class="instruction">
+      <b>Misi:</b> Klik satu senyawa/langkah di kolom kiri, lalu klik penjelasan yang sesuai di kolom kanan.
+    </div>
+    <div class="match-wrap">
+      <div class="match-col" id="matchLeft"></div>
+      <div class="match-col" id="matchRight"></div>
+    </div>
+    <div class="feedback-banner" id="fb1"></div>
+    <div class="nav-buttons">
+      <button class="btn secondary" onclick="goToTab(0)">← Kembali</button>
+      <button class="btn" id="nextBtn1" onclick="goToTab(2)" disabled>Lanjut ke Eksperimen 3 →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 2: Calculator -->
+  <div class="panel" id="panel2">
+    <h2>Eksperimen 3: Hitung Hasil Energi per Glukosa</h2>
+    <div class="instruction">
+      <b>Misi:</b> Isi angka yang tepat. Ingat — 1 glukosa = 2 piruvat = 2 asetil CoA, jadi hasil per-gugus-asetil harus dikali 2!
+    </div>
+    <div class="calc-grid">
+      <div class="calc-row">
+        Tiap molekul piruvat yang dioksidasi menjadi asetil CoA melepaskan <input type="number" id="c1"> molekul CO₂.
+        <span class="calc-feedback" id="cf1"></span>
+      </div>
+      <div class="calc-row">
+        Tiap molekul piruvat yang dioksidasi menjadi asetil CoA menghasilkan <input type="number" id="c2"> NADH.
+        <span class="calc-feedback" id="cf2"></span>
+      </div>
+      <div class="calc-row">
+        Untuk SETIAP gugus asetil yang masuk siklus asam sitrat, dihasilkan <input type="number" id="c3"> NADH.
+        <span class="calc-feedback" id="cf3"></span>
+      </div>
+      <div class="calc-row">
+        Untuk SETIAP gugus asetil, siklus asam sitrat juga menghasilkan <input type="number" id="c4"> FADH₂.
+        <span class="calc-feedback" id="cf4"></span>
+      </div>
+      <div class="calc-row">
+        Total NADH yang dihasilkan siklus asam sitrat per 1 molekul glukosa (2 asetil CoA) = <input type="number" id="c5">.
+        <span class="calc-feedback" id="cf5"></span>
+      </div>
+      <div class="calc-row">
+        Total CO₂ yang dilepas per 1 molekul glukosa (dari oksidasi piruvat + siklus penuh) = <input type="number" id="c6">.
+        <span class="calc-feedback" id="cf6"></span>
+      </div>
+    </div>
+    <button class="btn checkBtn" onclick="checkCalc()">Cek Hitungan 🧮</button>
+    <div class="feedback-banner" id="fb2"></div>
+    <div class="nav-buttons">
+      <button class="btn secondary" onclick="goToTab(1)">← Kembali</button>
+      <button class="btn" id="nextBtn2" onclick="goToTab(3)" disabled>Lanjut ke Eksperimen 4 →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 3: Sequence -->
+  <div class="panel" id="panel3">
+    <h2>🧩 Eksperimen 4: Susun Putaran Siklus Asam Sitrat</h2>
+    <div class="instruction">
+      <b>Misi:</b> Seret kartu senyawa ke slot sesuai urutan 1 putaran penuh siklus asam sitrat, mulai dari oksaloasetat menerima asetil CoA sampai kembali jadi oksaloasetat lagi.
+    </div>
+    <div class="seq-slots" id="seqSlots"></div>
+    <div class="seq-pool" id="seqPool"></div>
+    <button class="btn checkBtn" onclick="checkSequence()">Cek Urutan 🧩</button>
+    <div class="feedback-banner" id="fb3"></div>
+    <div class="nav-buttons">
+      <button class="btn secondary" onclick="goToTab(2)">← Kembali</button>
+      <button class="btn" id="nextBtn3" onclick="goToTab(4)" disabled>Lanjut ke Eksperimen 5 →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 4: Quiz -->
+  <div class="panel" id="panel4">
+    <h2>⚛️ Eksperimen 5: Detektif Lokasi & Karbon</h2>
+    <div class="instruction">
+      <b>Misi:</b> Jawab pertanyaan seputar lokasi reaksi dan nasib atom karbon dalam siklus asam sitrat.
+    </div>
+    <div id="quizArea"></div>
+    <div class="feedback-banner" id="fb4"></div>
+    <div class="nav-buttons">
+      <button class="btn secondary" onclick="goToTab(3)">← Kembali</button>
+      <button class="btn" id="nextBtn4" onclick="goToTab(5)" disabled>Lanjut ke Final Challenge →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 5: Final -->
+  <div class="panel" id="panel5">
+    <h2>🏆 Final Challenge: Simulasi Penuh Konsep 9.3</h2>
+    <div class="instruction">
+      <b>Misi terakhir:</b> Jawab 4 pertanyaan campuran untuk membuktikan kamu benar-benar paham Oksidasi Piruvat & Siklus Asam Sitrat!
+    </div>
+    <div id="finalQuizArea"></div>
+    <div class="feedback-banner" id="fb5"></div>
+    <div class="final-screen" id="finalScreen" style="display:none;">
+      <div class="badge">🎓🌀</div>
+      <div id="certificate">
+        <h3>Sertifikat Praktikum</h3>
+        <p>Diberikan kepada <b>Operator Tungku Metabolik</b><br>atas keberhasilan menyelesaikan<br><b> Lab 9.3 — Siklus Asam Sitrat</b></p>
+        <p style="font-size:13px; color:var(--ink-light);">Skor akhir: <b id="finalScoreText"></b></p>
+      </div>
+      <button class="btn" onclick="triggerShimmer()">✨ Rayakan! ✨</button>
+    </div>
+  </div>
+
+  <footer class="lab-footer" dibuat dengan ☕ + asetil CoA + sedikit dekarboksilasi </footer>
+</div>
+
+<script>
+let score = 0, scoreMax = 0;
+let currentTab = 0;
+let unlocked = [true,false,false,false,false,false];
+let completed = [false,false,false,false,false,false];
+const tabLabels = ["1. Sorting","2. Match","3. Hitung","4. Urutan","5. Quiz","6. Final"];
+
+function startLab(){
+  document.getElementById('intro').classList.add('hide');
+  document.getElementById('main').classList.add('active');
+  buildTabs(); buildGame0(); buildGame1(); buildGame3(); buildGame4(); buildGame5();
+  renderProgress(); updateScoreDisplay();
+}
+
+function buildTabs(){
+  const nav = document.getElementById('tabNav'); nav.innerHTML='';
+  tabLabels.forEach((label,i)=>{
+    const b = document.createElement('button');
+    b.className = 'tab-btn' + (i===currentTab?' active':'') + (unlocked[i]?'':' locked');
+    b.innerText = label + (unlocked[i]?'':' 🔒');
+    b.onclick = ()=>{ if(unlocked[i]) goToTab(i); };
+    nav.appendChild(b);
+  });
+}
+function renderProgress(){
+  const bar = document.getElementById('progressBar'); bar.innerHTML='';
+  for(let i=0;i<6;i++){
+    const d = document.createElement('div');
+    d.className = 'progress-step' + (completed[i]?' done':'') + (i===currentTab?' current':'');
+    d.innerText = completed[i] ? '✓' : (i+1);
+    bar.appendChild(d);
+  }
+}
+function goToTab(i){
+  if(!unlocked[i]) return;
+  currentTab = i;
+  document.querySelectorAll('.panel').forEach((p,idx)=>p.classList.toggle('active', idx===i));
+  buildTabs(); renderProgress();
+}
+function unlockNext(i){
+  completed[i] = true;
+  if(i+1 < unlocked.length) unlocked[i+1] = true;
+  document.getElementById('nextBtn'+i).disabled = false;
+  buildTabs(); renderProgress();
+}
+function addScore(pts, max){ score += pts; scoreMax += max; updateScoreDisplay(); }
+function updateScoreDisplay(){
+  document.getElementById('scoreVal').innerText = score;
+  document.getElementById('scoreMax').innerText = scoreMax;
+}
+function showFeedback(id, msg, ok){
+  const el = document.getElementById(id);
+  el.innerText = msg;
+  el.className = 'feedback-banner show ' + (ok?'ok':'bad');
+}
+function shuffle(arr){ return arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]); }
+
+/* ===== GAME 0: Sorting ===== */
+const sortItems = [
+  {id:'s1', text:'Piruvat masuk mitokondria lewat protein transport', cat:'oksidasi'},
+  {id:'s2', text:'Gugus karboksil piruvat dilepas sebagai CO₂ pertama kali', cat:'oksidasi'},
+  {id:'s3', text:'Koenzim A dilekatkan, membentuk asetil CoA', cat:'oksidasi'},
+  {id:'s4', text:'Asetil CoA bergabung dengan oksaloasetat membentuk sitrat', cat:'siklus'},
+  {id:'s5', text:'Isositrat dioksidasi, melepas CO₂ kedua', cat:'siklus'},
+  {id:'s6', text:'FAD direduksi menjadi FADH₂ saat suksinat teroksidasi', cat:'siklus'},
+  {id:'s7', text:'Oksaloasetat diregenerasi di akhir putaran', cat:'siklus'},
+];
+let sortPlaced = {};
+function buildGame0(){
+  const pool = document.getElementById('sortPool'); pool.innerHTML='';
+  sortItems.forEach(item=>{
+    const chip = document.createElement('div');
+    chip.className='drag-chip'; chip.draggable=true; chip.id=item.id; chip.innerText=item.text;
+    chip.ondragstart=(e)=>{ e.dataTransfer.setData('text/plain', item.id); };
+    pool.appendChild(chip);
+  });
+}
+function allowDrop(e){ e.preventDefault(); e.currentTarget.classList.add('over'); }
+function dropChip(e, bin){
+  e.preventDefault(); e.currentTarget.classList.remove('over');
+  const id = e.dataTransfer.getData('text/plain');
+  if(sortPlaced[id]) return;
+  const item = sortItems.find(s=>s.id===id);
+  const chipEl = document.getElementById(id);
+  const correct = item.cat === bin;
+  sortPlaced[id] = true;
+  chipEl.classList.add('placed'); chipEl.draggable = false;
+  const tag = document.createElement('div');
+  tag.style.fontSize='11.5px'; tag.style.padding='6px 10px'; tag.style.marginTop='6px'; tag.style.borderRadius='8px';
+  tag.style.background = correct ? '#cfe1c8' : '#f5c9c2';
+  tag.innerText = (correct ? '✓ ' : '✗ ') + item.text;
+  e.currentTarget.appendChild(tag);
+  addScore(correct?1:0, 1);
+  const totalPlaced = Object.keys(sortPlaced).length;
+  if(totalPlaced === sortItems.length){
+    showFeedback('fb0', `Selesai! Kamu menyortir semua kejadian. Lanjut ke eksperimen berikutnya!`, true);
+    unlockNext(0);
+  }
+}
+
+/* ===== GAME 1: Match ===== */
+const matchPairs = [
+  {left:'Langkah 1: Sitrat', right:'Asetil CoA bergabung dengan oksaloasetat'},
+  {left:'Langkah 3: α-Ketoglutarat', right:'Isositrat dioksidasi, NAD⁺→NADH, lepas CO₂'},
+  {left:'Langkah 4: Suksinil CoA', right:'CO₂ kedua dilepas, NAD⁺→NADH, dilekatkan CoA'},
+  {left:'Langkah 5: Suksinat', right:'CoA digantikan fosfat, dipindah ke GDP membentuk GTP'},
+  {left:'Langkah 6: Fumarat', right:'FAD menerima 2 hidrogen menjadi FADH₂'},
+  {left:'Langkah 8: Oksaloasetat', right:'Malat dioksidasi, NAD⁺→NADH, regenerasi oksaloasetat'},
+];
+let selectedLeft = null;
+let matchedCount = 0;
+function buildGame1(){
+  const left = document.getElementById('matchLeft');
+  const right = document.getElementById('matchRight');
+  left.innerHTML=''; right.innerHTML='';
+  matchPairs.forEach((p,i)=>{
+    const l = document.createElement('div');
+    l.className='match-item'; l.dataset.idx=i; l.innerText = p.left;
+    l.onclick = ()=>selectLeft(l,i);
+    left.appendChild(l);
+  });
+  shuffle(matchPairs.map((p,i)=>i)).forEach(i=>{
+    const r = document.createElement('div');
+    r.className='match-item'; r.dataset.idx=i; r.innerText = matchPairs[i].right;
+    r.onclick = ()=>selectRight(r,i);
+    right.appendChild(r);
+  });
+}
+function selectLeft(el,i){
+  if(el.classList.contains('matched')) return;
+  document.querySelectorAll('#matchLeft .match-item').forEach(e=>e.classList.remove('selected'));
+  el.classList.add('selected'); selectedLeft = {el,i};
+}
+function selectRight(el,i){
+  if(!selectedLeft || el.classList.contains('matched')) return;
+  const correct = selectedLeft.i === i;
+  if(correct){
+    selectedLeft.el.classList.remove('selected');
+    selectedLeft.el.classList.add('matched','correct');
+    el.classList.add('matched','correct');
+    matchedCount++; addScore(1,1);
+  } else {
+    el.classList.add('wrong');
+    setTimeout(()=>el.classList.remove('wrong'), 600);
+    addScore(0,1);
+  }
+  selectedLeft = null;
+  if(matchedCount === matchPairs.length){
+    showFeedback('fb1', 'Semua langkah berhasil dicocokkan! Kamu makin paham detail tiap tahap siklus. 🎉', true);
+    unlockNext(1);
+  }
+}
+
+/* ===== GAME 2: Calculator ===== */
+function checkCalc(){
+  const answers = {c1:1, c2:1, c3:3, c4:1, c5:6, c6:6};
+  let correctCount = 0;
+  for(const key in answers){
+    const input = document.getElementById(key);
+    const fb = document.getElementById('cf'+key.slice(1));
+    const val = parseInt(input.value);
+    if(val === answers[key]){
+      fb.innerText='✓ benar'; fb.style.color='var(--green-ok)'; correctCount++;
+    } else {
+      fb.innerText=`✗ harusnya ${answers[key]}`; fb.style.color='var(--red-no)';
+    }
+  }
+  addScore(correctCount, 6);
+  if(correctCount === 6){
+    showFeedback('fb2', 'Sempurna! Hitungan energi kamu benar semua. Per glukosa: 6 NADH dari siklus, 6 CO₂ total. 💯', true);
+    unlockNext(2);
+  } else {
+    showFeedback('fb2', `Ada ${6-correctCount} yang masih salah. Ingat dikali 2 karena 1 glukosa = 2 asetil CoA!`, false);
+  }
+}
+
+/* ===== GAME 3: Sequence ===== */
+const seqCorrectOrder = [
+  {id:'g0', text:'Oksaloasetat + Asetil CoA'},
+  {id:'g1', text:'Sitrat'},
+  {id:'g2', text:'Isositrat'},
+  {id:'g3', text:'α-Ketoglutarat'},
+  {id:'g4', text:'Suksinil CoA'},
+  {id:'g5', text:'Suksinat'},
+  {id:'g6', text:'Fumarat'},
+  {id:'g7', text:'Malat'},
+  {id:'g8', text:'Oksaloasetat (regenerasi)'},
+];
+function buildGame3(){
+  const pool = document.getElementById('seqPool');
+  const slots = document.getElementById('seqSlots');
+  pool.innerHTML=''; slots.innerHTML='';
+  shuffle([...seqCorrectOrder]).forEach(item=>{
+    const chip = document.createElement('div');
+    chip.className='seq-chip'; chip.draggable=true; chip.id='chip-'+item.id; chip.dataset.id=item.id;
+    chip.innerText = item.text;
+    chip.ondragstart=(e)=>{ e.dataTransfer.setData('text/plain', item.id); };
+    pool.appendChild(chip);
+  });
+  for(let i=0;i<seqCorrectOrder.length;i++){
+    const slot = document.createElement('div');
+    slot.className='seq-slot'; slot.dataset.slot=i;
+    slot.innerHTML = `<span class="slot-num">Posisi ${i}</span><span>kosong</span>`;
+    slot.ondragover=(e)=>e.preventDefault();
+    slot.ondrop=(e)=>{
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      const chip = document.getElementById('chip-'+id);
+      if(!chip) return;
+      slot.classList.add('filled');
+      slot.innerHTML = `<span class="slot-num">Posisi ${i}</span><span>${chip.innerText}</span>`;
+      slot.dataset.filledId = id;
+      chip.remove();
+    };
+    slots.appendChild(slot);
+  }
+}
+function checkSequence(){
+  const slots = document.querySelectorAll('.seq-slot');
+  let correctCount = 0;
+  slots.forEach((slot,i)=>{
+    const filledId = slot.dataset.filledId;
+    const correctId = seqCorrectOrder[i].id;
+    if(filledId === correctId){ correctCount++; slot.style.background='#d9ecd3'; }
+    else{ slot.style.background='#f5c9c2'; }
+  });
+  addScore(correctCount, seqCorrectOrder.length);
+  if(correctCount === seqCorrectOrder.length){
+    showFeedback('fb3', 'Urutan sempurna! Kamu udah hafal 1 putaran penuh siklus asam sitrat 🌀✨', true);
+    unlockNext(3);
+  } else {
+    showFeedback('fb3', `${correctCount}/${seqCorrectOrder.length} benar. Slot warna merah artinya salah urutan — coba seret ulang!`, false);
+  }
+}
+
+/* ===== GAME 4: Quiz ===== */
+const quiz4 = [
+  {
+    q:'Di bagian mana sel eukariotik enzim-enzim siklus asam sitrat berada (kecuali satu)?',
+    opts:['Sitosol','Membran mitokondria luar','Matriks mitokondria','Nukleus'],
+    correct:2,
+    explain:'Semua enzim siklus asam sitrat berada di matriks mitokondria, KECUALI enzim langkah 6 yang ada di membran mitokondria dalam.'
+  },
+  {
+    q:'Apakah karbon yang masuk siklus dari asetil CoA pada satu putaran langsung keluar sebagai CO₂ di putaran yang sama?',
+    opts:['Ya, langsung keluar di putaran yang sama','Tidak, mereka tetap di siklus dan baru keluar di putaran berikutnya','Karbon tidak pernah keluar dari siklus','Hanya keluar jika O₂ tidak tersedia'],
+    correct:1,
+    explain:'Karbon yang masuk dari asetil CoA TIDAK langsung keluar di putaran yang sama — mereka tetap di siklus dan keluar sebagai CO2 pada putaran berikutnya, setelah gugus asetil baru ditambahkan.'
+  },
+  {
+    q:'Mengapa enzim piruvat dehidrogenase dan kompleks pada langkah 4 siklus asam sitrat dianggap mirip?',
+    opts:['Keduanya menghasilkan banyak ATP langsung','Keduanya mengkatalisis dekarboksilasi oksidatif: lepas CO₂, reduksi NAD⁺, lekatkan CoA','Keduanya terjadi di sitosol','Keduanya tidak melibatkan NAD⁺'],
+    correct:1,
+    explain:'Kedua reaksi adalah dekarboksilasi oksidatif: melepas CO2, mereduksi NAD+ jadi NADH, dan hasilnya dilekatkan ke koenzim A.'
+  },
+];
+function buildGame4(){
+  const area = document.getElementById('quizArea'); area.innerHTML='';
+  let answeredCount = 0;
+  quiz4.forEach((q,qi)=>{
+    const qBox = document.createElement('div');
+    qBox.className='quiz-q';
+    qBox.innerHTML = `<b>${qi+1}. ${q.q}</b>`;
+    const optsWrap = document.createElement('div'); optsWrap.className='quiz-opts';
+    q.opts.forEach((opt,oi)=>{
+      const b = document.createElement('button'); b.className='quiz-opt'; b.innerText=opt;
+      b.onclick = ()=>{
+        if(b.classList.contains('disabled')) return;
+        optsWrap.querySelectorAll('.quiz-opt').forEach(o=>o.classList.add('disabled'));
+        const correct = oi === q.correct;
+        b.classList.add(correct?'correct':'wrong');
+        if(!correct) optsWrap.children[q.correct].classList.add('correct');
+        const expl = document.createElement('p');
+        expl.style.fontSize='12.3px'; expl.style.marginTop='8px'; expl.style.color='var(--ink-light)';
+        expl.innerText = '💡 ' + q.explain;
+        qBox.appendChild(expl);
+        addScore(correct?1:0,1);
+        answeredCount++;
+        if(answeredCount === quiz4.length){
+          showFeedback('fb4', 'Detektif lokasi & karbon: case closed! 🕵️‍♀️🌀', true);
+          unlockNext(4);
+        }
+      };
+      optsWrap.appendChild(b);
+    });
+    qBox.appendChild(optsWrap);
+    area.appendChild(qBox);
+  });
+}
+
+/* ===== GAME 5: Final ===== */
+const finalQuiz = [
+  {
+    q:'Berapa total molekul CO₂ yang dilepas dari satu molekul glukosa setelah melalui oksidasi piruvat + siklus asam sitrat penuh?',
+    opts:['2 CO₂','4 CO₂','6 CO₂','8 CO₂'],
+    correct:2,
+    explain:'1 glukosa = 2 piruvat. Tiap piruvat lepas 1 CO2 (oksidasi) + 2 CO2 (siklus) = 3 CO2 per piruvat × 2 = 6 CO2 total.'
+  },
+  {
+    q:'Molekul apa yang menjadi "keranjang" yang terus diregenerasi tiap putaran siklus asam sitrat?',
+    opts:['Asetil CoA','Sitrat','Oksaloasetat','Piruvat'],
+    correct:2,
+    explain:'Oksaloasetat diregenerasi di langkah 8, siap menerima gugus asetil CoA baru di putaran berikutnya — inilah yang membuat prosesnya disebut siklus.'
+  },
+  {
+    q:'Apa hasil energi LANGSUNG (substrate-level phosphorylation) yang dihasilkan siklus asam sitrat per gugus asetil?',
+    opts:['1 ATP/GTP saja','3 ATP','1 NADH saja','Tidak ada ATP langsung'],
+    correct:0,
+    explain:'Hanya langkah 5 yang menghasilkan ATP/GTP langsung lewat substrate-level phosphorylation — 1 per gugus asetil (jadi 2 per glukosa).'
+  },
+  {
+    q:'Mayoritas ATP dari respirasi seluler dihasilkan lewat proses apa, menggunakan NADH & FADH₂ dari siklus asam sitrat?',
+    opts:['Glikolisis lanjutan','Fermentasi','Fosforilasi oksidatif (electron transport chain)','Fotosintesis'],
+    correct:2,
+    explain:'NADH dan FADH2 merelay elektron berenergi tinggi ke rantai transpor elektron, memasok energi untuk fosforilasi oksidatif — sumber ATP terbesar dalam respirasi seluler.'
+  },
+];
+function buildGame5(){
+  const area = document.getElementById('finalQuizArea'); area.innerHTML='';
+  let answeredCount = 0, finalCorrect = 0;
+  finalQuiz.forEach((q,qi)=>{
+    const qBox = document.createElement('div');
+    qBox.className='quiz-q';
+    qBox.innerHTML = `<b>${qi+1}. ${q.q}</b>`;
+    const optsWrap = document.createElement('div'); optsWrap.className='quiz-opts';
+    q.opts.forEach((opt,oi)=>{
+      const b = document.createElement('button'); b.className='quiz-opt'; b.innerText=opt;
+      b.onclick = ()=>{
+        if(b.classList.contains('disabled')) return;
+        optsWrap.querySelectorAll('.quiz-opt').forEach(o=>o.classList.add('disabled'));
+        const correct = oi === q.correct;
+        b.classList.add(correct?'correct':'wrong');
+        if(!correct) optsWrap.children[q.correct].classList.add('correct');
+        const expl = document.createElement('p');
+        expl.style.fontSize='12.3px'; expl.style.marginTop='8px'; expl.style.color='var(--ink-light)';
+        expl.innerText = '💡 ' + q.explain;
+        qBox.appendChild(expl);
+        if(correct) finalCorrect++;
+        addScore(correct?1:0,1);
+        answeredCount++;
+        if(answeredCount === finalQuiz.length){
+          showFeedback('fb5', `Final challenge selesai! Kamu benar ${finalCorrect}/${finalQuiz.length}.`, finalCorrect>=3);
+          document.getElementById('finalScreen').style.display='block';
+          document.getElementById('finalScoreText').innerText = score + ' / ' + scoreMax;
+          completed[5]=true; renderProgress();
+        }
+      };
+      optsWrap.appendChild(b);
+    });
+    qBox.appendChild(optsWrap);
+    area.appendChild(qBox);
+  });
+}
+
+function triggerShimmer(){
+  const overlay = document.getElementById('shimmer-overlay');
+  overlay.classList.remove('active'); void overlay.offsetWidth; overlay.classList.add('active');
+  const emojis = ['✨','⭐','💫','🌟','☕','🌀'];
+  for(let i=0;i<16;i++){
+    const s = document.createElement('div');
+    s.className = 'sparkle fly';
+    s.innerText = emojis[Math.floor(Math.random()*emojis.length)];
+    s.style.left = (10 + Math.random()*80) + 'vw';
+    s.style.top = (40 + Math.random()*40) + 'vh';
+    s.style.animationDelay = (Math.random()*0.3)+'s';
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(), 1600);
+  }
+}
+</script>
+</body>
+</html>
